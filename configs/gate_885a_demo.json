@@ -1,0 +1,61 @@
+{
+  "engine": "gate",
+  "calibration_status": "provisional_frozen_before_tracking_885a",
+  "zone_normalized": [
+    [
+      0.27154664,
+      0.65762004
+    ],
+    [
+      0.50177096,
+      0.6993737
+    ],
+    [
+      0.73789847,
+      0.99791232
+    ],
+    [
+      0.42502952,
+      0.99791232
+    ]
+  ],
+  "outside_zone_normalized": [
+    [
+      0.49586777,
+      0.48016701
+    ],
+    [
+      0.61393152,
+      0.56367432
+    ],
+    [
+      0.73199528,
+      0.89770355
+    ],
+    [
+      0.51948052,
+      0.63674322
+    ]
+  ],
+  "boundary_normalized": [
+    [
+      0.50767414,
+      0.66805846
+    ],
+    [
+      0.7674144,
+      0.99791232
+    ]
+  ],
+  "confirm_seconds": 2.0,
+  "window_seconds": 3.0,
+  "min_observed_seconds": 1.2,
+  "max_gap_seconds": 0.75,
+  "armed_schedule": [
+    {
+      "time_seconds": 0,
+      "armed": true
+    }
+  ],
+  "note": "Full 848x480 view, source 60-95s, clip time +60s = source video time. Geometry selected before tracking inspection; not surveyed ground truth. Same temporal thresholds as 7a05; no household clock schedule."
+}

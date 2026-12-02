@@ -1,0 +1,13 @@
+{
+  "engine": "gate",
+  "calibration_status": "provisional_visual_review_not_ground_truth",
+  "zone_normalized": [[0.111266, 0.864198], [0.535466, 0.708642], [0.987483, 0.839506], [0.987483, 1.0], [0.111266, 1.0]],
+  "outside_zone_normalized": [[0.111266, 0.444444], [0.535466, 0.395062], [0.535466, 0.683951], [0.111266, 0.839506]],
+  "boundary_normalized": [[0.111266, 0.864198], [0.535466, 0.708642]],
+  "confirm_seconds": 2.0,
+  "window_seconds": 3.0,
+  "min_observed_seconds": 1.2,
+  "max_gap_seconds": 0.75,
+  "armed_schedule": [{"time_seconds": 0, "armed": true}],
+  "note": "Experiment on cropped 720x406 first 10s only. Schedule uses video seconds, not real household hours. Outside zone is largely occluded. Episodes may merge multiple people; no identity verification or ID stitching."
+}

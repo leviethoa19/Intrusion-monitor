@@ -1,0 +1,97 @@
+KIỂM TRA CHUYỂN CẢNH CỔNG 885a — 03/12/2026
+
+Phạm vi
+Thử bộ luật cổng trên video thứ hai, giữ nguyên các ngưỡng thời gian và detector/tracker.
+Đây là kiểm tra chuyển cảnh với vùng vẽ thủ công, chưa phải đánh giá độc lập hoàn chỉnh.
+Chưa có clip thực tế riêng cho người đi ngang, đi ra, hoặc được phép vào.
+
+Dữ liệu và chuẩn bị
+Nguồn local: C:/Users/OS/Downloads/FDown.vn_Tai_video_Facebook_720p (HD)_885a.mp4
+848 x 480, metadata 16 FPS, 1682 frame, 105,125 giây.
+Lấy frame [960,1520), tương đương 60–95 giây theo thời gian video.
+Không cắt không gian, không resize/skip frame. Mã hóa lại mp4v, không âm thanh.
+data/raw/gate_885a_60to95s_20261203_01/manifest.json lưu hash, FPS và offset.
+Đã đọc lại đủ 560 frame và kiểm tra hash tệp nguồn sau xử lý; không sửa nguồn.
+URL bài đăng gốc/quyền dùng dữ liệu vẫn cần bổ sung; không đưa video/ảnh lên Git.
+
+Cấu hình trước khi nhìn kết quả tracking
+configs/gate_885a_demo.json lưu vùng trong, ngoài và đường cố định dưới cổng.
+Đường dự kiến (430,320) -> (650,478), không chạy theo cạnh cổng đang mở.
+Chọn vùng qua ảnh nguồn trước khi xem tracking; không chỉnh lại theo kết quả.
+Vùng chưa được người biết hiện trường xác nhận, có thể ảnh hưởng việc phân loại hướng.
+Giữ từ 7a05: confirm=2 giây, window=3 giây, support tối thiểu=1,2 giây,
+max_gap=0,75 giây. Một sự kiện theo lượt vùng có người, không phải từng người thật.
+YOLO11s local, CPU, image size 640, detector confidence 0.10, ByteTrack baseline.
+Python 3.12.14, Ultralytics 8.4.174, PyTorch 2.14.1, OpenCV 5.0.0.93 trên Windows.
+Chưa ghi nhận tên CPU; không so sánh FPS giữa hai cảnh như một benchmark có kiểm soát.
+
+Kết quả tracking
+560/560 frame; 331 frame có track, 367 quan sát; 7 ID được xuất.
+7 ID không đồng nghĩa 7 người, chưa phân loại đầy đủ ID ngắn/trùng/nhận nhầm.
+ID 2: frame 209–523, 293 quan sát, max missing 7 frame giữa hai quan sát.
+Thời gian toàn pipeline 43,67 giây, 12,82 FPS, mean track call 74,73 ms.
+Không phải tốc độ replay; chưa chứng minh khả năng chạy mọi điều kiện trên camera thật.
+
+Đối chứng cùng tracking, cùng vùng
+Luật cũ, armed: 2 sự kiện ID 2 ở clip21,3125 và 27,5 giây,
+tương đương nguồn81,3125 và 87,5 giây.
+Luật gate mới, armed: 1 sự kiện ID 2 ở clip19,5625 giây / nguồn79,5625 giây.
+Luật gate mới, disarmed: 0 sự kiện.
+Không có cảnh báo mới ở clip [0,10) / nguồn [60,70) trong ba lần chạy.
+Không dùng đoạn âm ngắn này để suy ra false alarms/hour hoặc khả năng tổng quát.
+
+Loại bằng chứng của sự kiện mới
+inside_presence_unknown_direction, evidence=inside_only.
+Lượt trong vùng bắt đầu clip17,5625 / nguồn77,5625 giây.
+Khi báo: elapsed=2 giây; hỗ trợ quan sát trong cửa sổ=1,625 giây.
+ID 2 có quan sát vùng ngoài gần nhất tại clip16,75 / nguồn76,75 giây.
+Từ quan sát ngoài cuối tới quan sát trong đầu là 0,8125 giây, lớn hơn dung sai0,75.
+Do đó không đủ bằng chứng hướng theo quy tắc hiện tại, mặc dù hình ảnh gợi ý
+người đang đi qua cổng. Không tăng dung sai hoặc sửa vùng để ép loại observed_entry.
+Đây là điểm cần phân tích thêm: vùng đệm, góc quay và mất quan sát đều ảnh hưởng.
+Thời gian báo sớm hơn luật cũ không có nghĩa latency thật đã được đo:
+chưa gán nhãn chính xác thời điểm vượt ranh giới bằng ground truth.
+
+Quan sát thủ công
+Nguồn60s: cổng đóng, chưa thấy người vượt vào vùng trong ở ảnh đã xem.
+Nguồn70s: cổng bắt đầu mở, che khuất lối vào.
+Nguồn76s: người ở khe cổng, phần dưới bị che.
+Nguồn80s: người ở phần nền gạch trước cổng.
+manual_review.json trong output lưu các ghi chú, chưa là nhãn sự kiện cuối cùng.
+Không suy luận danh tính, quyền được phép hoặc ý đồ từ các hình này.
+
+Kiểm tra đồng hồ
+Đã đọc tuần tự nguồn và xem đồng hồ in trên hình tại các frame chọn lọc.
+Nguồn60s là 02:07:08; nguồn90s là 02:07:38; nguồn94,9375s là 02:07:43.
+Không thấy nhảy thời gian tại các mốc kiểm tra; không bảo đảm đã xác thực mọi frame.
+Timestamp_audit.jpg giữ bằng chứng xem lại. Ngày/giờ in trên hình chưa được xác minh.
+
+Đầu ra để xem
+outputs/gate_885a_rules_armed_20261203_01/intrusion_demo.mp4
+event_0001.jpg, events.csv, states.csv, summary.json trong cùng thư mục.
+tracking_review.jpg: các mốc clip0;12;13,0625;14;16;17,5625;19,5625;25;30;34,9375.
+zone_proposal.jpg: vùng đã chọn trước tracking.
+manual_review.json, verification.json, timestamp_audit.jpg: ghi chú và kiểm chứng.
+Tracking đầy đủ trong outputs/gate_885a_60to95s_track_20261203_01.
+Đối chứng: outputs/gate_885a_rules_disarmed_20261203_01 và
+outputs/gate_885a_rules_continuous_20261203_01.
+
+Thay đổi mã trong lượt này
+Thêm cấu hình cho 885a; giữ nguyên gate_engine.py và các ngưỡng.
+replay_intrusion.py có --source-time-offset-seconds: chỉ đổi cách báo thời gian,
+không đổi thời gian engine hoặc lịch video. events.csv thêm source_time_seconds,
+summary.json lưu offset; overlay hiện src tương ứng thời gian trong video nguồn.
+Không dùng offset này như ngày/giờ sinh hoạt thực tế của gia đình.
+Thêm kiểm thử đi ngang vùng ngoài, quay lại ngay sau một quan sát trong,
+đồng hồ16FPS và kiểm thử end-to-end xuất đúng clip2s -> nguồn62s.
+38/38 test đạt. Video đối chứng đều giải mã đủ 560 frame, 848x480, 16FPS.
+Chưa kiểm tra phím tương tác của cửa sổ. Không gửi thông báo, không commit/push.
+
+Lệnh chạy lại (không truyền run-name để tự tạo thư mục mới)
+.\.venv\Scripts\python.exe -B src/replay_intrusion.py --source data/raw/gate_885a_60to95s_20261203_01/clip.mp4 --tracking-run outputs/gate_885a_60to95s_track_20261203_01 --config configs/gate_885a_demo.json --mode armed --source-time-offset-seconds 60 --show
+
+Tiếp theo
+Ưu tiên thu các trường hợp không cần cảnh báo và hoàn thiện nhãn vật lý của ranh giới.
+Thử tách biến: chỉ đổi dung sai hoặc vùng đệm trong từng thí nghiệm, giữ tập đánh giá riêng.
+Nếu cần chứng minh hướng vào, cần cảnh nhìn rõ cả hai phía; không coi fallback thành
+bằng chứng nhận dạng hướng. Chưa có precision/recall/mAP ở mức detector hoặc sự kiện.

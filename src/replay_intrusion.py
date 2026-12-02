@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 from intrusion_engine import IntrusionEngine
+from gate_engine import GateEngine
 
 
 def main():
@@ -25,7 +26,11 @@ def main():
     parser.add_argument('--max-frames', type=int)
     parser.add_argument('--output-root', default='outputs')
     parser.add_argument('--run-name')
+    parser.add_argument('--source-time-offset-seconds', type=float, default=0,
+                        help='Clip start time in the original video, for reporting only')
     args = parser.parse_args()
+    if not math.isfinite(args.source_time_offset_seconds) or args.source_time_offset_seconds < 0:
+        parser.error('--source-time-offset-seconds must be finite and nonnegative')
     if args.max_frames is not None and args.max_frames <= 0:
         parser.error('--max-frames must be positive')
     source = Path(args.source).resolve()
@@ -64,7 +69,26 @@ def main():
         cap.release()
         parser.error('Replay requires a complete tracking run with matching FPS and frame count')
     polygon = [[x * (width - 1), y * (height - 1)] for x, y in zone]
-    engine = IntrusionEngine(polygon, config['confirm_seconds'])
+    engine_kind = config.get('engine', 'continuous')
+    outside_polygon = boundary = None
+    if engine_kind == 'gate':
+        def scale_points(key, count=None):
+            points = config[key]
+            if (count is not None and len(points) != count) or any(
+                len(p) != 2 or not all(math.isfinite(v) and 0 <= v <= 1 for v in p) for p in points
+            ):
+                raise ValueError(f'Invalid normalized geometry: {key}')
+            return [[x * (width - 1), y * (height - 1)] for x, y in points]
+        outside_polygon = scale_points('outside_zone_normalized')
+        boundary = scale_points('boundary_normalized', 2)
+        engine = GateEngine(polygon, outside_polygon, boundary, fps,
+                            **{k: config[k] for k in ['confirm_seconds', 'window_seconds',
+                                                     'min_observed_seconds', 'max_gap_seconds']})
+    elif engine_kind == 'continuous':
+        engine = IntrusionEngine(polygon, config['confirm_seconds'])
+    else:
+        cap.release()
+        parser.error('Unknown engine')
     name = args.run_name or datetime.now().strftime('intrusion_%Y%m%d_%H%M%S_%f')
     output_root = Path(args.output_root).resolve()
     output = (output_root / name).resolve()
@@ -84,11 +108,12 @@ def main():
     frame_index, schedule_index, event_count = 0, 0, 0
     override = None if args.mode == 'schedule' else args.mode == 'armed'
     stopped = False
+    last_event_message = 'none'
     try:
         with (output / 'events.csv').open('w', encoding='utf-8', newline='') as ef, \
              (output / 'states.csv').open('w', encoding='utf-8', newline='') as sf:
-            events_writer = csv.DictWriter(ef, fieldnames=['event_id', 'frame_index', 'time_seconds', 'track_id', 'event_type', 'zone_entered_seconds', 'observed_duration_seconds', 'snapshot'])
-            state_writer = csv.DictWriter(sf, fieldnames=['frame_index', 'time_seconds', 'armed', 'control', 'pending_ids', 'alert_ids', 'new_events'])
+            events_writer = csv.DictWriter(ef, fieldnames=['event_id', 'frame_index', 'time_seconds', 'track_id', 'event_type', 'zone_entered_seconds', 'observed_duration_seconds', 'snapshot', 'track_ids', 'observed_support_seconds', 'evidence', 'entry_observed_seconds', 'event_unit', 'source_time_seconds'])
+            state_writer = csv.DictWriter(sf, fieldnames=['frame_index', 'time_seconds', 'armed', 'control', 'pending_ids', 'alert_ids', 'new_events', 'zone_status'])
             events_writer.writeheader()
             state_writer.writeheader()
             while args.max_frames is None or frame_index < args.max_frames:
@@ -102,6 +127,9 @@ def main():
                 rows = rows_by_frame.get(frame_index, [])
                 states, events = engine.update(frame_index, t, rows, armed)
                 cv2.polylines(frame, [np.array(polygon, dtype=np.int32)], True, (255, 180, 0), 2)
+                if outside_polygon is not None:
+                    cv2.polylines(frame, [np.array(outside_polygon, dtype=np.int32)], True, (180, 100, 180), 1)
+                    cv2.line(frame, tuple(map(int, boundary[0])), tuple(map(int, boundary[1])), (0, 0, 255), 2)
                 for row in rows:
                     track_id = int(row['track_id'])
                     x1, y1, x2, y2 = [int(float(row[k])) for k in ['x1', 'y1', 'x2', 'y2']]
@@ -111,18 +139,28 @@ def main():
                     cv2.circle(frame, ((x1 + x2) // 2, y2), 4, color, -1)
                     cv2.putText(frame, f'ID {track_id}: {state}', (x1, max(55, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1)
                 event_count += len(events)
-                label = f'{t:.2f}s | {"ARMED" if armed else "DISARMED"} | events {event_count}'
+                if events:
+                    last_event_message = ('entry observed' if events[-1]['event_type'] == 'observed_entry'
+                                          else 'inside presence; direction unknown')
+                zone_status = getattr(engine, 'status', '')
+                label = f'{t:.2f}s | {"ARMED" if armed else "DISARMED"} | events {event_count} {zone_status}'
+                if args.source_time_offset_seconds:
+                    label += f' | src {t + args.source_time_offset_seconds:.2f}s'
+                cv2.rectangle(frame, (0, 0), (width - 1, 77 if engine_kind == 'gate' else 53), (0, 0, 0), -1)
                 cv2.putText(frame, label, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, .7, (0, 220, 255), 2)
-                cv2.putText(frame, 'A: toggle | S: schedule | Q: stop', (12, 50), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1)
+                if engine_kind == 'gate':
+                    cv2.putText(frame, f'Last event: {last_event_message}', (12, 48), cv2.FONT_HERSHEY_SIMPLEX, .55, (255, 255, 255), 1)
+                cv2.putText(frame, 'A: toggle | S: schedule | Q: stop', (12, 72 if engine_kind == 'gate' else 50), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1)
                 for event in events:
                     snapshot = f'event_{event["event_id"]:04d}.jpg'
                     if not cv2.imwrite(str(output / snapshot), frame):
                         raise RuntimeError('Cannot save event snapshot')
-                    events_writer.writerow({**event, 'snapshot': snapshot})
+                    events_writer.writerow({**event, 'snapshot': snapshot,
+                                           'source_time_seconds': round(t + args.source_time_offset_seconds, 6)})
                 state_writer.writerow({'frame_index': frame_index, 'time_seconds': round(t, 6), 'armed': armed,
                                        'control': 'schedule' if override is None else 'override',
                                        'pending_ids': ';'.join(str(k) for k, v in states.items() if v == 'PENDING'),
-                                       'alert_ids': ';'.join(str(k) for k, v in states.items() if v == 'ALERT'), 'new_events': len(events)})
+                                       'alert_ids': ';'.join(str(k) for k, v in states.items() if v == 'ALERT'), 'new_events': len(events), 'zone_status': zone_status})
                 writer.write(frame)
                 frame_index += 1
                 if args.show:
@@ -143,10 +181,14 @@ def main():
     report = {'created_at_utc': datetime.now(timezone.utc).isoformat(), 'source': str(source),
               'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
               'tracks_sha256': hashlib.sha256(tracks_path.read_bytes()).hexdigest(),
-              'tracking_run': str(tracking_run), 'config': config, 'mode': args.mode,
+              'tracking_run': str(tracking_run), 'config': config, 'mode': args.mode, 'engine': engine_kind,
               'source_fps': fps, 'frames_processed': frame_index, 'events': event_count,
+              'source_time_offset_seconds': args.source_time_offset_seconds,
               'complete': frame_index == summary['frames_processed'], 'stopped_by_user': stopped,
-              'note': 'Replay of cached tracks, not live inference. Events are rule outputs, not ground truth. Missing observations reset confirmation. ID fragmentation can cause missed or repeated alerts.'}
+              'note': 'Replay of cached tracks, not live inference. Events are rule outputs, not ground truth. '
+                      + ('Gate alerts are zone episodes, may merge people; gaps within tolerance do not reset episodes. '
+                         'Observed support is inside-frame count/FPS in a sliding window, not continuous dwell time.'
+                         if engine_kind == 'gate' else 'Missing observations reset confirmation. ID fragmentation can cause missed or repeated alerts.')}
     (output / 'summary.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f'Frames: {frame_index}; events: {event_count}; output: {output}')
 

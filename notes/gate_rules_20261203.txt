@@ -1,0 +1,104 @@
+LUẬT CẢNH BÁO CỔNG BẢN THỬ — 03/12/2026
+
+Kết quả
+Đã áp dụng bộ luật mới vào tracking đã lưu của 10 giây đầu video 7a05.
+Không chạy lại detector/tracker, không tải model, không sửa dữ liệu nguồn.
+Luật cũ vẫn là engine mặc định; config engine=gate chọn bộ luật mới.
+Chưa tích hợp camera trực tiếp, lịch giờ/ngày hay thông báo ra điện thoại.
+
+Các tệp mới/chỉnh
+src/gate_engine.py: bộ luật riêng; dùng lại kiểm tra đa giác và điểm trong vùng.
+configs/gate_7a05_demo.json: vùng trong/ngoài và đường cổng theo bản nháp đã xem.
+src/replay_intrusion.py: chọn engine theo config, vẽ vùng, hiện loại bằng chứng,
+ghi thêm observed_support_seconds, evidence, event_unit và zone_status.
+tests/test_gate_engine.py: các kịch bản tổng hợp cho luật mới.
+Không sửa src/intrusion_engine.py; không thay model, ngưỡng detector hoặc ByteTrack.
+
+Điều kiện thử nghiệm
+Nguồn: data/raw/gate_7a05_first10s_20261203_01/clip.mp4, 720 x 406,
+30 FPS theo metadata, 300 frame, 10 giây đầu; tọa độ đã bỏ viền đen.
+Tracking: outputs/gate_7a05_first10s_track_20261203_01, YOLO11s + ByteTrack,
+CPU, kích thước 640, confidence đầu vào 0.10, cấu hình tracker baseline cũ.
+Replay chạy OpenCV trên CPU, không đo tốc độ AI mới.
+
+Vùng và ghi chú thủ công
+Ranh giới cố định dự kiến: (80,350) -> (385,287), tọa độ crop.
+Vùng trong theo zone_proposal.json trước đó. Vùng ngoài ở phía trên ranh giới,
+có khoảng đệm; phần lớn bị cánh cổng che. Không dùng phần bù vùng trong làm vùng ngoài.
+Các vùng là cấu hình thử nghiệm, chưa được chủ nhà xác nhận và chưa phải ground truth.
+Frame 42 (1,4 giây): người nhìn thấy ở khe cổng, bị che một phần.
+Frame 60 (2 giây): người thấy rõ trong sân gần cổng.
+Frame 128 (4,267 giây): các ảnh kiểm tra gợi ý cùng người áo sáng nhưng track đổi 1 -> 5.
+Không xác định chính xác thời điểm vượt cổng từ các ảnh mẫu này.
+manual_review.json trong output lưu ghi chú cùng hash nguồn, đánh dấu provisional.
+Chưa xác thực quyền vào, danh tính hoặc ý đồ từ hình ảnh. URL bài gốc và điều kiện dùng
+dữ liệu cần bổ sung. Không dùng ghi chú dựa trên clip phát triển này để báo cáo accuracy.
+
+Luật hiện diện bên trong
+Chờ ít nhất 2 giây từ quan sát đầu trong một lượt vùng có người.
+Trong cửa sổ trượt 3 giây, cần ít nhất 1,2 giây hỗ trợ quan sát = số frame
+có ít nhất một điểm đại diện trong vùng / FPS. Nhiều người cùng frame chỉ tính một mẫu.
+Frame không có quan sát không đóng góp hỗ trợ; không nội suy box hoặc khẳng định
+người vẫn tồn tại trong mọi thời điểm bị che.
+Nếu không có quan sát trong vùng quá 0,75 giây, kết thúc lượt và xóa lịch sử lượt cũ.
+Tắt giám sát cũng xóa lượt. Bỏ qua frame đầu vào sẽ reset, không cộng thời gian chưa xử lý.
+Ngưỡng trên là lựa chọn thử trên tập phát triển này, chưa tối ưu hoặc kiểm chứng tổng quát.
+
+Luật hướng vào
+Chỉ ghi observed_entry khi cùng ID có ít nhất 2 quan sát ở vùng ngoài, sau đó
+ít nhất 2 quan sát ở vùng trong; đoạn nối điểm ngoài gần nhất với điểm trong
+phải cắt phần hữu hạn của ranh giới. Bằng chứng ngoài hết hạn sau 0,75 giây.
+Có thể đi qua vùng đệm trung tính; không suy diễn hướng từ việc xuất hiện trong vùng.
+Mất dấu quá lâu hoặc đổi ID giữa ngoài và trong không đủ bằng chứng xác nhận hướng.
+Luật entry không bắt buộc đứng lại 2 giây, vì người đi nhanh cũng có thể vượt cửa.
+Đây là kết luận từ quỹ đạo dự đoán, vẫn có thể sai nếu box/ID bị ghép nhầm.
+
+Quản lý một lượt sự kiện theo vùng
+Trong một lượt có người liên tục theo dung sai, chỉ phát một cảnh báo, kể cả đổi ID.
+Không nối ID bằng nhận dạng; không khẳng định hai ID là cùng một người.
+Vì vậy nhiều người vào gần nhau có thể bị gộp trong một lượt cảnh báo.
+Ra/vào lại hoặc mất dấu trong dung sai cũng có thể bị gộp. Sau dung sai có thể báo lại.
+Nếu đã phát hiện diện không rõ hướng, bản này không tạo sự kiện nâng cấp khi có thêm
+bằng chứng đi vào trong cùng lượt; cần cải tiến vòng đời/cập nhật sự kiện khi mở rộng.
+track_ids trong events.csv chỉ là các ID đã quan sát đến thời điểm phát cảnh báo,
+không phải danh sách cuối cùng của lượt hoặc số người thật.
+zone_status có thể tiếp tục ALERT trong khoảng mất dấu ngắn; box chỉ vẽ khi có quan sát.
+
+Đối chứng cùng dữ liệu và cùng vùng
+Luật cũ liên tục 2 giây, armed: 0 sự kiện.
+Luật mới, armed: 1 sự kiện ở frame 110, 3,666667 giây.
+Luật mới, disarmed: 0 sự kiện.
+Loại sự kiện mới: inside_presence_unknown_direction, evidence=inside_only.
+Lượt bắt đầu ở 1,666667 giây; elapsed=2 giây; support=1,866667 giây.
+Không có đủ bằng chứng hướng vào, nên không gắn observed_entry cho clip này.
+Không ghi lặp khi đổi ID ở 4,266667 giây; zone_status giữ ALERT tới hết clip.
+So sánh này đồng thời thay cách xác nhận và đơn vị chống lặp; không quy lợi ích
+riêng cho một tham số/thành phần. Chưa đo precision/recall hoặc độ trễ so với nhãn thật.
+observed_duration_seconds giữ tên cột cũ nhưng là thời gian elapsed từ đầu lượt,
+không phải thời gian có quan sát; dùng observed_support_seconds để đọc hỗ trợ thực tế.
+
+Đầu ra cuối cùng cần xem
+outputs/gate_7a05_rules_armed_20261203_02/intrusion_demo.mp4
+outputs/gate_7a05_rules_armed_20261203_02/event_0001.jpg
+events.csv, states.csv, summary.json và manual_review.json trong cùng thư mục.
+Đối chứng:
+outputs/gate_7a05_rules_disarmed_20261203_01
+outputs/gate_7a05_rules_continuous_20261203_01
+Lần armed _01 là kết quả trung gian trước khi bổ sung dòng giải thích trên video;
+giữ nguyên để không ghi đè. Kết quả cuối dùng _02.
+
+Kiểm chứng
+34/34 test đạt. Gồm các test cũ và 15 tình huống gate mới: hiện diện, support thưa,
+mất dấu ngắn/dài, đổi ID, hướng vào, đi ra, đi vòng đầu đường, vùng đệm,
+hết hạn bằng chứng ngoài, tắt/bật, nhiều người, tham số/thời gian không hợp lệ.
+Ba video đối chứng đọc giải mã đủ 300 frame; sự kiện có ảnh, chỉ ở chế độ armed.
+Đã xem ảnh sự kiện cuối; chưa kiểm tra thao tác phím trong cửa sổ tương tác.
+Chưa kiểm tra video 885a hoặc dữ liệu độc lập. Dữ liệu/ảnh không đưa vào Git.
+
+Chạy lại (tự tạo thư mục mới nếu không truyền --run-name)
+.\.venv\Scripts\python.exe -B src/replay_intrusion.py --source data/raw/gate_7a05_first10s_20261203_01/clip.mp4 --tracking-run outputs/gate_7a05_first10s_track_20261203_01 --config configs/gate_7a05_demo.json --mode armed --show
+
+Bước tiếp theo
+Xác nhận vị trí ranh giới bằng hình học thực tế; hoàn thiện nhãn có bất định thời gian.
+Bổ sung clip người đi ngang, đi ra, được phép vào và clip độc lập (885a) trước khi
+chốt ngưỡng. Tách việc chỉnh tham số khỏi đánh giá. Chưa triển khai lịch giờ/ngày thật.

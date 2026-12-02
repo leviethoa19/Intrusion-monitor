@@ -1,0 +1,84 @@
+THỬ NGHIỆM ĐẦU TIÊN TRÊN VIDEO CỔNG — 03/12/2026
+
+Mục tiêu
+Kiểm tra đầu vào và chất lượng quan sát có ID trước khi thay luật cảnh báo.
+Đây là baseline trên 10 giây đầu, không phải hệ thống cảnh báo cổng hoàn chỉnh.
+
+Dữ liệu
+Nguồn local: C:/Users/OS/Downloads/FDown.vn_Tai_video_Facebook_720p (HD)_7a05.mp4
+Tệp nguồn: 720 x 1280, 30 FPS theo metadata, 922 frame, 30,733 giây.
+Chưa có URL bài đăng gốc, thông tin quyền sử dụng hoặc xác minh thời điểm ghi hình.
+Khung camera hữu ích ở khoảng hàng 437–841, được kiểm tra trên nhiều mốc.
+Cắt cố định x=0, y=436, rộng=720, cao=406; giữ một hàng đệm phía trên.
+Lấy frame [0, 300), không resize, không bỏ frame. Mã hóa lại mp4v, không âm thanh.
+Không khẳng định metadata 30 FPS tương đương 30 ảnh camera độc lập mỗi giây.
+Giữ nguyên nguồn; đã đối chiếu SHA256 sau xử lý.
+
+Chuẩn bị dữ liệu
+Thêm src/prepare_video_clip.py. Chương trình từ chối thư mục đầu ra đã tồn tại,
+kiểm tra crop/thời gian và đọc lại đủ mọi frame đầu ra để xác minh.
+Lưu manifest.json gồm nguồn/hash, crop, offset frame/thời gian và hash đầu ra.
+Tọa độ gốc = tọa độ clip + (0, 436).
+Đầu ra: data/raw/gate_7a05_first10s_20261203_01/clip.mp4
+
+Cấu hình tracking
+YOLO11s local + ByteTrack, CPU, image size 640, detector confidence 0.10.
+Giữ nguyên configs/bytetrack.yaml: high/new=0.25, low=0.10, buffer=30,
+match_thresh=0.8, fuse_score=true. Không đổi nhiều tham số để tối ưu trên clip này.
+Python 3.12.14, Ultralytics 8.4.174, PyTorch 2.14.1, OpenCV 5.0.0.93,
+Windows 11, CUDA không khả dụng. Chưa có tên CPU.
+
+Kết quả kiểm chứng
+Đã xử lý và đọc lại đủ 300 frame, kích thước 720 x 406, 30 FPS, 10 giây.
+Có track trên 183 frame; 117 frame không có box mang ID trong đầu ra.
+Có 183 quan sát, 2 ID xuất ra (1 và 5); không đồng nghĩa có 2 người thật.
+ID 1 xuất hiện lần đầu frame 50 (1,667 giây), cuối frame 127 (4,233 giây).
+ID 5 xuất hiện frame 128 (4,267 giây), còn được quan sát ở frame 299 (9,967 giây).
+Ảnh kiểm tra cho thấy người áo sáng đang được theo dõi nhận hai ID này.
+Có nhiều khoảng gián đoạn. Chuỗi liên tục dài nhất 36 frame, trải 1,167 giây.
+Thời gian toàn pipeline 24,74 giây; 12,13 FPS; mean track call 79,88 ms.
+Timing gồm khởi động và đọc/ghi theo cách đo sẵn của track_people.py.
+Không suy luận tốc độ hay chất lượng của video gốc có viền đen vì chưa chạy đối chứng.
+
+Nhận xét quan trọng
+Trong ảnh 1,4 giây, người đã nhìn thấy được ở khe cổng nhưng chưa có box mang ID.
+Điều này không đủ xác định YOLO bỏ sót hay tracker chưa xác nhận; chưa xuất/kiểm tra
+raw detections trong lần này.
+Box đầu tiên ở 1,667 giây đã ở gần/phía trong ngưỡng cổng theo vùng đề xuất.
+Chưa có bằng chứng track bên ngoài nối xuyên qua cổng, không khẳng định vượt đường.
+Luật cũ yêu cầu 2 giây quan sát liên tục sẽ không có sự kiện trên đoạn này,
+ngay cả nếu mọi box đều nằm trong vùng. Đã kiểm tra trực tiếp bằng engine hiện tại.
+Đây là giới hạn cụ thể cần xử lý, không nên giảm ngưỡng chỉ để tạo cảnh báo.
+
+Vùng đề xuất
+outputs/gate_7a05_first10s_track_20261203_01/zone_proposal.jpg và JSON tương ứng
+đánh dấu thử một ranh giới cố định trên nền cùng vùng bên trong. Đây là bản nháp
+để xem lại, không phải ground truth hoặc cấu hình cảnh báo đã được chốt.
+Không dùng cạnh di động của cánh cổng làm ranh giới cố định.
+Chưa xác định chính xác thời điểm sự kiện hoặc tính hợp lệ của việc đi vào.
+
+Các tệp để xem
+outputs/gate_7a05_first10s_track_20261203_01/tracked_people.mp4
+tracks.csv, frames.csv, summary.json: đầu ra chương trình tracking.
+observed_segments.csv: các đoạn quan sát liên tục theo ID.
+diagnostics.json: tổng hợp mất quan sát và hệ quả với luật 2 giây.
+tracking_review.jpg: ảnh các mốc 0; 1,4; 1,667; 2; 3; 4,233; 4,267; 5; 8; 9,967 giây.
+Các ảnh được xem để kiểm tra; chưa xem bằng mắt từng frame của toàn đoạn.
+
+Kiểm tra
+19/19 test đạt: 16 test cũ và 3 trường hợp kiểm tra chuẩn bị clip.
+Test mới kiểm tra đúng khoảng frame, không sửa nguồn, từ chối ghi đè,
+từ chối crop vượt ảnh hoặc kích thước lẻ có thể bị codec cắt âm thầm.
+Video, ảnh và kết quả nằm trong data/raw và outputs đã được Git ignore.
+Không commit/push. Không sửa detector, tracker hoặc luật cảnh báo.
+
+Bước tiếp theo
+Xem và xác nhận vùng cổng đề xuất; gán nhãn thủ công đoạn đi vào.
+Thiết kế sự kiện hiện diện bên trong khi không đủ bằng chứng hướng vào,
+cùng cơ chế xác nhận chịu mất dấu ngắn và chống lặp. Đánh giá cả khả năng ghép nhầm.
+Sau đó kiểm tra trên video 885a và bổ sung người đi ngang/đi ra/được phép vào.
+Chưa có precision/recall/mAP hoặc đánh giá chất lượng ở mức sự kiện.
+
+Lệnh đã chạy (từ thư mục project; cần chọn tên output mới nếu chạy lại)
+.\.venv\Scripts\python.exe -B src/prepare_video_clip.py --source "C:/Users/OS/Downloads/FDown.vn_Tai_video_Facebook_720p (HD)_7a05.mp4" --output-dir data/raw/gate_7a05_first10s_20261203_01 --crop 0 436 720 406 --duration-seconds 10
+.\.venv\Scripts\python.exe -B src/track_people.py --source data/raw/gate_7a05_first10s_20261203_01/clip.mp4 --model yolo11s.pt --confidence 0.10 --device cpu --run-name gate_7a05_first10s_track_20261203_01

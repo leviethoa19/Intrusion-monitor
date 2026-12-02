@@ -12,6 +12,12 @@
 
 ## Demo cảnh báo theo vùng và thời gian
 
+Thử nghiệm dữ liệu cổng ngày 03/12/2026: đã bỏ viền đen và chạy tracking trên 10 giây đầu video mới. Xem [kết quả và giới hạn baseline cổng](notes/gate_baseline_20261203.txt). `src/prepare_video_clip.py` chuẩn bị clip có lưu nguồn, crop và thời gian; từ chối ghi đè.
+
+Bản thử luật cổng: dùng `configs/gate_7a05_demo.json` với `src/replay_intrusion.py`. Có phân biệt bằng chứng hướng vào/hiện diện không rõ hướng, hỗ trợ mất dấu ngắn và một cảnh báo mỗi lượt có người trong vùng. Trên tracking 10 giây đã lưu, ghi một sự kiện hiện diện không rõ hướng ở giây 3,67. Các vùng/ngưỡng còn thử nghiệm, chưa có lịch giờ/ngày hoặc đánh giá độc lập. Xem [quy tắc, đối chứng và giới hạn](notes/gate_rules_20261203.txt).
+
+Đã kiểm tra thêm đoạn 60–95 giây video cổng 885a với cùng các ngưỡng và vùng mới chọn trước tracking. Luật mới ghi 1 sự kiện hiện diện không rõ hướng ở giây 79,56 của nguồn; luật cũ cùng vùng ghi 2; tắt giám sát ghi 0. Chưa có nhãn sự kiện chính xác để kết luận chất lượng. Xem [kết quả kiểm tra cảnh 885a](notes/gate_885a_validation_20261203.txt). Dùng `configs/gate_885a_demo.json` và `--source-time-offset-seconds 60` để hiện đúng mốc video nguồn.
+
 Chạy `src/replay_intrusion.py` với video và tracking run đã có. Có vùng đa giác, bật/tắt, thời gian xác nhận, nhật ký và ảnh minh chứng. Xem [hướng dẫn và giới hạn](notes/intrusion_demo.md). Đây là replay tracks để kiểm tra luật, chưa phải cảnh báo camera trực tiếp.
 
 ## Cài đặt trên Windows
